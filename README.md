@@ -1,6 +1,24 @@
 # voxpolish
 
-A one-shot Go filter for Voxtype. It reads a UTF-8 transcript from stdin, converts it with OpenCC `s2twp`, sends the result to an OpenAI-compatible Chat Completions endpoint, then applies `s2tw` before writing to stdout. It does not record audio or persist transcripts. The configured service receives the text and prompt, and may charge for requests. Review edited text before executing commands.
+voxpolish is a Go CLI built for Voxtype's `output.post_process.command` integration. After speech recognition, Voxtype sends the UTF-8 transcript to voxpolish on stdin and pastes the text it receives on stdout. voxpolish does not record audio or save transcripts.
+
+By default, voxpolish converts the text to Taiwanese Traditional Chinese with OpenCC `s2twp`. With credentials, it then sends the text and prompt to an OpenAI-compatible Chat Completions endpoint and applies `s2tw` to the edited result. Requests may incur charges. Use `--offline` for local conversion only. Review edited text before executing commands.
+
+## Where settings come from
+
+**Edit the external files, not the files in `defaults/`, to customize an installed binary.** On Linux, voxpolish looks in `${XDG_CONFIG_HOME:-$HOME/.config}/voxpolish/` on each invocation. Changes take effect on the next dictation without rebuilding or restarting Voxtype.
+
+**For AI editing in Voxtype, [create `api-key`](#create-the-api-key-file) in that directory** unless the Voxtype process already has `OPENROUTER_API_KEY` set. Copying the defaults does not create this file. Local OpenCC conversion needs no key.
+
+| External file | When present | When absent |
+| --- | --- | --- |
+| `config.json` | Overrides only the JSON fields you specify. | Uses the embedded [default config](defaults/config.json), including `openai/gpt-4o-mini` via OpenRouter. |
+| `prompt.md` | Replaces the entire system prompt for AI editing. | Uses the embedded [default prompt](defaults/prompt.md). |
+| `api-key` | Supplies the API key unless a nonempty `OPENROUTER_API_KEY` takes precedence. | Without an environment key, returns the local OpenCC conversion only. |
+
+The `config.json` and `prompt.md` overrides are independent. For example, to change only the model, create `~/.config/voxpolish/config.json` with `{"model":"google/gemini-3.5-flash-lite"}` and leave `prompt.md` absent. The files in `defaults/` are embedded at build time, not read from the checkout at runtime.
+
+`--config /path/to/config.json` requires that exact file and looks for `prompt.md` and `api-key` beside it. A missing explicit config or invalid JSON preserves the original transcript. An empty or unreadable prompt skips AI editing and returns the first OpenCC conversion.
 
 ## Build and test
 
@@ -35,17 +53,21 @@ Use a clean checkout of a reviewed commit. For repeatable deployments, pin the f
 
 ## Configure
 
-The binary embeds defaults. Copy them once for editable settings (do not overwrite existing customizations):
+From the checkout root, copy the defaults to the external directory for editing. This skips existing files:
 
 ```sh
 dir="${XDG_CONFIG_HOME:-$HOME/.config}/voxpolish"
 install -d -m 700 "$dir"
-cp -n config.json prompt.md "$dir/"
+cp -n defaults/config.json defaults/prompt.md "$dir/"
 ```
 
-Set `model`, `temperature`, `timeout_ms` or the OpenCC profiles in `config.json`. `--config /path/to/config.json` uses that file and looks for `prompt.md` and `api-key` beside it. Only use trusted configs: the endpoint receives the bearer token. HTTPS is required except on loopback. The default is `openai/gpt-4o-mini` via OpenRouter.
+Edit `$dir/config.json` for the model, temperature, timeout and OpenCC profiles, and `$dir/prompt.md` for editing instructions. Only use trusted configs: the endpoint receives the bearer token. HTTPS is required except on loopback.
 
-For Voxtype, store a dedicated limited key outside the project. In Bash, in the same terminal as above:
+### Create the API key file
+
+For the default OpenRouter endpoint, create `~/.config/voxpolish/api-key` (or `$dir/api-key` if using a custom config directory). Store only the raw key, without quotes, a `Bearer` prefix, or a variable name. Keep the file private (`0600`) and out of Git. There is no embedded key.
+
+Use a dedicated key with a spending limit. Run this in the same Bash session as the directory setup above. It prompts without echoing the key and refuses to overwrite an existing file:
 
 ```bash
 read -rsp 'OpenRouter API key: ' key; echo

@@ -19,10 +19,10 @@ import (
 	"unicode/utf8"
 )
 
-//go:embed config.json
+//go:embed defaults/config.json
 var defaults []byte
 
-//go:embed prompt.md
+//go:embed defaults/prompt.md
 var defaultPrompt string
 
 type config struct {
