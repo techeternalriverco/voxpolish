@@ -1,0 +1,10 @@
+/voxpolish
+api-key
+api-key.*
+.env
+.env.*
+*.test
+*.gguf
+*.bak*
+*.pre-*
+prompt.md.v*

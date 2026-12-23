@@ -1,0 +1,8 @@
+{
+  "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+  "model": "openai/gpt-4o-mini",
+  "timeout_ms": 3000,
+  "temperature": 0,
+  "pre_convert": "s2twp.json",
+  "post_convert": "s2tw.json"
+}
